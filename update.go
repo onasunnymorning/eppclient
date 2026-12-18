@@ -12,11 +12,7 @@ func (c *Conn) UpdateDomain(domain string, add, rem map[string]interface{}, chg 
 	if err != nil {
 		return err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return err
-	}
-	_, err = c.readResponse()
+	_, err = c.exchange(x)
 	return err
 }
 
@@ -98,11 +94,7 @@ func (c *Conn) UpdateContact(id string, add, rem, chg map[string]interface{}) er
 	if err != nil {
 		return err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return err
-	}
-	_, err = c.readResponse()
+	_, err = c.exchange(x)
 	return err
 }
 
@@ -177,11 +169,7 @@ func (c *Conn) UpdateHost(host string, add, rem, chg map[string]interface{}) err
 	if err != nil {
 		return err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return err
-	}
-	_, err = c.readResponse()
+	_, err = c.exchange(x)
 	return err
 }
 

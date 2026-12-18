@@ -15,11 +15,7 @@ func (c *Conn) RenewDomain(domain string, curExpDate time.Time, period int, unit
 	if err != nil {
 		return nil, err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return nil, err
-	}
-	res, err := c.readResponse()
+	res, err := c.exchange(x)
 	if err != nil {
 		return nil, err
 	}

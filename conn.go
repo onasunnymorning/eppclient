@@ -20,7 +20,9 @@ func IgnoreEOF(err error) error {
 }
 
 // Conn represents a single connection to an EPP server.
-// Reads and writes are serialized, so it is safe for concurrent use.
+// Each command holds the connection from sending its request until its
+// response has been read, so a Conn is safe for concurrent use: concurrent
+// commands are sent one after another and each gets its own response.
 type Conn struct {
 	// Conn is the underlying net.Conn (usually a TLS connection).
 	net.Conn
@@ -38,6 +40,10 @@ type Conn struct {
 	//
 	// Deprecated: This field is written to upon opening a new EPP connection and should not be modified.
 	Greeting
+
+	// mCmd serializes whole commands (request write plus response read).
+	// It is taken before mWrite and mRead.
+	mCmd sync.Mutex
 
 	// mRead synchronizes connection reads.
 	mRead sync.Mutex
@@ -95,28 +101,26 @@ func (c *Conn) writeRequest(x []byte) error {
 	return writeDataUnit(c.Conn, x)
 }
 
+// exchange sends the request x and reads its response, holding the command
+// lock for both so that concurrent commands cannot receive each other's
+// responses.
+func (c *Conn) exchange(x []byte) (*Response, error) {
+	c.mCmd.Lock()
+	defer c.mCmd.Unlock()
+	if err := c.writeRequest(x); err != nil {
+		return nil, err
+	}
+	return c.readResponse()
+}
+
 // readResponse dequeues and returns a EPP response from c.
 // It returns an error if the EPP response contains an error Result.
 // readResponse can be called from multiple goroutines.
 func (c *Conn) readResponse() (*Response, error) {
-	c.mRead.Lock()
-	defer c.mRead.Unlock()
-	if c.Timeout > 0 {
-		c.Conn.SetReadDeadline(time.Now().Add(c.Timeout))
-	}
-	n, err := readDataUnitHeader(c.Conn)
+	body, err := c.readDataUnit()
 	if err != nil {
 		return nil, err
 	}
-
-	// Read the entire body
-	body := make([]byte, n)
-	_, err = io.ReadFull(c.Conn, body)
-	if err != nil {
-		return nil, err
-	}
-
-	logXML("RESPONSE", body)
 
 	res := &Response{}
 	// Decode from the body
@@ -132,15 +136,24 @@ func (c *Conn) readResponse() (*Response, error) {
 
 // Raw writes xml to the connection and returns the raw response bytes.
 func (c *Conn) Raw(xml []byte) ([]byte, error) {
+	c.mCmd.Lock()
+	defer c.mCmd.Unlock()
 	err := c.writeRequest(xml)
 	if err != nil {
 		return nil, err
 	}
-	return c.ReadRaw()
+	return c.readDataUnit()
 }
 
 // ReadRaw reads a single EPP data unit from c and returns the raw bytes.
+// It does not take part in command ordering: calling it while other
+// goroutines run commands on c can consume one of their responses.
 func (c *Conn) ReadRaw() ([]byte, error) {
+	return c.readDataUnit()
+}
+
+// readDataUnit reads one complete EPP data unit from c, enforcing the timeout.
+func (c *Conn) readDataUnit() ([]byte, error) {
 	c.mRead.Lock()
 	defer c.mRead.Unlock()
 	if c.Timeout > 0 {

@@ -14,12 +14,7 @@ func (c *Conn) PollReq() (*PollResponse, error) {
 	buf.WriteString(`<poll op="req"/>`)
 	buf.WriteString(xmlCommandSuffix)
 
-	err := c.writeRequest(buf.Bytes())
-	if err != nil {
-		return nil, err
-	}
-
-	res, err := c.readResponse()
+	res, err := c.exchange(buf.Bytes())
 	if err != nil {
 		return nil, err
 	}
@@ -33,12 +28,7 @@ func (c *Conn) PollAck(msgID string) (*PollResponse, error) {
 	fmt.Fprintf(buf, `<poll op="ack" msgID="%s"/>`, msgID)
 	buf.WriteString(xmlCommandSuffix)
 
-	err := c.writeRequest(buf.Bytes())
-	if err != nil {
-		return nil, err
-	}
-
-	res, err := c.readResponse()
+	res, err := c.exchange(buf.Bytes())
 	if err != nil {
 		return nil, err
 	}

@@ -15,11 +15,7 @@ func (c *Conn) DomainInfo(domain string, extData map[string]string) (*DomainInfo
 	if err != nil {
 		return nil, err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return nil, err
-	}
-	res, err := c.readResponse()
+	res, err := c.exchange(x)
 	if err != nil {
 		return nil, err
 	}
@@ -148,11 +144,7 @@ func (c *Conn) ContactInfo(id string, auth string, extData map[string]string) (*
 	if err != nil {
 		return nil, err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return nil, err
-	}
-	res, err := c.readResponse()
+	res, err := c.exchange(x)
 	if err != nil {
 		return nil, err
 	}
@@ -221,6 +213,7 @@ func init() {
 		cir.CrDate, err = time.Parse(time.RFC3339, string(c.CharData))
 		return err
 	})
+
 	contactText := func(name string, field func(*ContactInfoResponse) *string) {
 		scanResponse.MustHandleCharData(path+">"+name, func(c *xx.Context) error {
 			*field(&c.Value.(*Response).ContactInfoResponse) = string(c.CharData)

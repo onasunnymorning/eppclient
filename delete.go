@@ -12,11 +12,7 @@ func (c *Conn) DeleteDomain(domain string, extData map[string]string) error {
 	if err != nil {
 		return err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return err
-	}
-	_, err = c.readResponse()
+	_, err = c.exchange(x)
 	return err
 }
 
@@ -36,11 +32,7 @@ func (c *Conn) DeleteContact(id string, extData map[string]string) error {
 	if err != nil {
 		return err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return err
-	}
-	_, err = c.readResponse()
+	_, err = c.exchange(x)
 	return err
 }
 
@@ -60,11 +52,7 @@ func (c *Conn) DeleteHost(host string) error {
 	if err != nil {
 		return err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return err
-	}
-	_, err = c.readResponse()
+	_, err = c.exchange(x)
 	return err
 }
 
