@@ -25,7 +25,7 @@ func (c *Conn) TransferDomain(op string, domain string, period int, unit string,
 func encodeDomainTransfer(greeting *Greeting, op string, domain string, period int, unit string, auth string, extData map[string]string) ([]byte, error) {
 	buf := bytes.NewBufferString(xmlCommandPrefix)
 	buf.WriteString(`<transfer op="`)
-	buf.WriteString(op)
+	xml.EscapeText(buf, []byte(op))
 	buf.WriteString(`">`)
 	buf.WriteString(`<domain:transfer xmlns:domain="urn:ietf:params:xml:ns:domain-1.0">`)
 	buf.WriteString(`<domain:name>`)
@@ -34,7 +34,7 @@ func encodeDomainTransfer(greeting *Greeting, op string, domain string, period i
 
 	if period > 0 {
 		buf.WriteString(`<domain:period unit="`)
-		buf.WriteString(unit)
+		xml.EscapeText(buf, []byte(unit))
 		buf.WriteString(`">`)
 		buf.WriteString(xmlInt(period))
 		buf.WriteString(`</domain:period>`)

@@ -79,7 +79,7 @@ func encodeDomainAddRem(buf *bytes.Buffer, data map[string]interface{}) {
 	if status, ok := data["status"].(map[string]string); ok && len(status) > 0 {
 		for s, txt := range status {
 			buf.WriteString(`<domain:status s="`)
-			buf.WriteString(s)
+			xml.EscapeText(buf, []byte(s))
 			buf.WriteString(`">`)
 			xml.EscapeText(buf, []byte(txt))
 			buf.WriteString(`</domain:status>`)
@@ -154,7 +154,7 @@ func encodeContactAddRem(buf *bytes.Buffer, data map[string]interface{}) {
 	if status, ok := data["status"].(map[string]string); ok && len(status) > 0 {
 		for s, txt := range status {
 			buf.WriteString(`<contact:status s="`)
-			buf.WriteString(s)
+			xml.EscapeText(buf, []byte(s))
 			buf.WriteString(`">`)
 			xml.EscapeText(buf, []byte(txt))
 			buf.WriteString(`</contact:status>`)
@@ -225,7 +225,7 @@ func encodeHostAddRem(buf *bytes.Buffer, data map[string]interface{}) {
 	if status, ok := data["status"].(map[string]string); ok && len(status) > 0 {
 		for s, txt := range status {
 			buf.WriteString(`<host:status s="`)
-			buf.WriteString(s)
+			xml.EscapeText(buf, []byte(s))
 			buf.WriteString(`">`)
 			xml.EscapeText(buf, []byte(txt))
 			buf.WriteString(`</host:status>`)

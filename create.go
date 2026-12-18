@@ -31,7 +31,7 @@ func encodeDomainCreate(greeting *Greeting, domain string, period int, unit stri
 
 	if period > 0 {
 		buf.WriteString(`<domain:period unit="`)
-		buf.WriteString(unit)
+		xml.EscapeText(buf, []byte(unit))
 		buf.WriteString(`">`)
 		buf.WriteString(xmlInt(period))
 		buf.WriteString(`</domain:period>`)

@@ -36,7 +36,7 @@ func encodeDomainRenew(greeting *Greeting, domain string, curExpDate time.Time, 
 
 	if period > 0 {
 		buf.WriteString(`<domain:period unit="`)
-		buf.WriteString(unit)
+		xml.EscapeText(buf, []byte(unit))
 		buf.WriteString(`">`)
 		buf.WriteString(xmlInt(period))
 		buf.WriteString(`</domain:period>`)
