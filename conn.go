@@ -68,8 +68,12 @@ type Conn struct {
 	// mWrite synchronizes connection writes.
 	mWrite sync.Mutex
 
-	done chan struct{}
+	closeOnce sync.Once
 }
+
+// closeTimeout bounds the logout that Close sends when Timeout is 0, so that
+// Close cannot block forever on a server that never answers.
+var closeTimeout = 10 * time.Second
 
 // NewConn initializes an epp.Conn from a net.Conn and performs the EPP
 // handshake. It reads and stores the initial EPP <greeting> message.
@@ -84,7 +88,6 @@ func NewTimeoutConn(conn net.Conn, timeout time.Duration) (*Conn, error) {
 	c := &Conn{
 		Conn:    conn,
 		Timeout: timeout,
-		done:    make(chan struct{}),
 	}
 	g, err := c.readGreeting()
 	if err == nil {
@@ -96,15 +99,22 @@ func NewTimeoutConn(conn net.Conn, timeout time.Duration) (*Conn, error) {
 }
 
 // Close sends an EPP <logout> command and closes the connection c.
+// The logout is bounded by Timeout, or by 10 seconds when Timeout is 0, and a
+// command still waiting for its response fails once that deadline passes.
+// Close is safe to call more than once and from several goroutines; every
+// call after the first returns net.ErrClosed.
 func (c *Conn) Close() error {
-	select {
-	case <-c.done:
-		return net.ErrClosed
-	default:
-	}
-	c.Logout()
-	close(c.done)
-	return c.Conn.Close()
+	err := net.ErrClosed
+	c.closeOnce.Do(func() {
+		t := c.Timeout
+		if t <= 0 {
+			t = closeTimeout
+		}
+		c.Conn.SetDeadline(time.Now().Add(t))
+		c.Logout()
+		err = c.Conn.Close()
+	})
+	return err
 }
 
 // writeRequest writes a single EPP request (x) for writing on c.
