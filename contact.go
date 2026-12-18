@@ -12,7 +12,7 @@ import (
 type PostalInfo struct {
 	Name   string // <contact:name>
 	Org    string // <contact:org> (optional)
-	Street string // <contact:street> (optional, up to 3)
+	Street string // <contact:street> (optional; when parsing, multiple lines are joined with ", ")
 	City   string // <contact:city>
 	SP     string // <contact:sp> (optional)
 	PC     string // <contact:pc> (optional)
