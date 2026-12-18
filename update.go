@@ -12,11 +12,7 @@ func (c *Conn) UpdateDomain(domain string, add, rem map[string]interface{}, chg 
 	if err != nil {
 		return err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return err
-	}
-	_, err = c.readResponse()
+	_, err = c.exchange(x)
 	return err
 }
 
@@ -83,7 +79,7 @@ func encodeDomainAddRem(buf *bytes.Buffer, data map[string]interface{}) {
 	if status, ok := data["status"].(map[string]string); ok && len(status) > 0 {
 		for s, txt := range status {
 			buf.WriteString(`<domain:status s="`)
-			buf.WriteString(s)
+			xml.EscapeText(buf, []byte(s))
 			buf.WriteString(`">`)
 			xml.EscapeText(buf, []byte(txt))
 			buf.WriteString(`</domain:status>`)
@@ -98,11 +94,7 @@ func (c *Conn) UpdateContact(id string, add, rem, chg map[string]interface{}) er
 	if err != nil {
 		return err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return err
-	}
-	_, err = c.readResponse()
+	_, err = c.exchange(x)
 	return err
 }
 
@@ -162,7 +154,7 @@ func encodeContactAddRem(buf *bytes.Buffer, data map[string]interface{}) {
 	if status, ok := data["status"].(map[string]string); ok && len(status) > 0 {
 		for s, txt := range status {
 			buf.WriteString(`<contact:status s="`)
-			buf.WriteString(s)
+			xml.EscapeText(buf, []byte(s))
 			buf.WriteString(`">`)
 			xml.EscapeText(buf, []byte(txt))
 			buf.WriteString(`</contact:status>`)
@@ -177,11 +169,7 @@ func (c *Conn) UpdateHost(host string, add, rem, chg map[string]interface{}) err
 	if err != nil {
 		return err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return err
-	}
-	_, err = c.readResponse()
+	_, err = c.exchange(x)
 	return err
 }
 
@@ -237,7 +225,7 @@ func encodeHostAddRem(buf *bytes.Buffer, data map[string]interface{}) {
 	if status, ok := data["status"].(map[string]string); ok && len(status) > 0 {
 		for s, txt := range status {
 			buf.WriteString(`<host:status s="`)
-			buf.WriteString(s)
+			xml.EscapeText(buf, []byte(s))
 			buf.WriteString(`">`)
 			xml.EscapeText(buf, []byte(txt))
 			buf.WriteString(`</host:status>`)

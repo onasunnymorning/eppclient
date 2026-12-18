@@ -8,6 +8,8 @@ import (
 
 // Hello sends a <hello> command to request a <greeting> from the EPP server.
 func (c *Conn) Hello() error {
+	c.mCmd.Lock()
+	defer c.mCmd.Unlock()
 	err := c.writeRequest(xmlHello)
 	if err != nil {
 		return err

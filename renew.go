@@ -15,11 +15,7 @@ func (c *Conn) RenewDomain(domain string, curExpDate time.Time, period int, unit
 	if err != nil {
 		return nil, err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return nil, err
-	}
-	res, err := c.readResponse()
+	res, err := c.exchange(x)
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +36,7 @@ func encodeDomainRenew(greeting *Greeting, domain string, curExpDate time.Time, 
 
 	if period > 0 {
 		buf.WriteString(`<domain:period unit="`)
-		buf.WriteString(unit)
+		xml.EscapeText(buf, []byte(unit))
 		buf.WriteString(`">`)
 		buf.WriteString(xmlInt(period))
 		buf.WriteString(`</domain:period>`)

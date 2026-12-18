@@ -2,7 +2,7 @@ package epp
 
 import (
 	"bytes"
-	"fmt"
+	"encoding/xml"
 	"time"
 
 	"github.com/nbio/xx"
@@ -10,16 +10,7 @@ import (
 
 // PollReq requests a message from the server's message queue.
 func (c *Conn) PollReq() (*PollResponse, error) {
-	buf := bytes.NewBufferString(xmlCommandPrefix)
-	buf.WriteString(`<poll op="req"/>`)
-	buf.WriteString(xmlCommandSuffix)
-
-	err := c.writeRequest(buf.Bytes())
-	if err != nil {
-		return nil, err
-	}
-
-	res, err := c.readResponse()
+	res, err := c.exchange(encodePollReq())
 	if err != nil {
 		return nil, err
 	}
@@ -29,21 +20,25 @@ func (c *Conn) PollReq() (*PollResponse, error) {
 
 // PollAck acknowledges a message from the server's message queue.
 func (c *Conn) PollAck(msgID string) (*PollResponse, error) {
-	buf := bytes.NewBufferString(xmlCommandPrefix)
-	fmt.Fprintf(buf, `<poll op="ack" msgID="%s"/>`, msgID)
-	buf.WriteString(xmlCommandSuffix)
-
-	err := c.writeRequest(buf.Bytes())
-	if err != nil {
-		return nil, err
-	}
-
-	res, err := c.readResponse()
+	res, err := c.exchange(encodePollAck(msgID))
 	if err != nil {
 		return nil, err
 	}
 
 	return &res.PollResponse, nil
+}
+
+func encodePollReq() []byte {
+	return []byte(xmlCommandPrefix + `<poll op="req"/>` + xmlCommandSuffix)
+}
+
+func encodePollAck(msgID string) []byte {
+	buf := bytes.NewBufferString(xmlCommandPrefix)
+	buf.WriteString(`<poll op="ack" msgID="`)
+	xml.EscapeText(buf, []byte(msgID))
+	buf.WriteString(`"/>`)
+	buf.WriteString(xmlCommandSuffix)
+	return buf.Bytes()
 }
 
 // PollResponse represents a response to an EPP poll command.

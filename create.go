@@ -15,11 +15,7 @@ func (c *Conn) CreateDomain(domain string, period int, unit string, auth string,
 	if err != nil {
 		return nil, err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return nil, err
-	}
-	res, err := c.readResponse()
+	res, err := c.exchange(x)
 	if err != nil {
 		return nil, err
 	}
@@ -35,7 +31,7 @@ func encodeDomainCreate(greeting *Greeting, domain string, period int, unit stri
 
 	if period > 0 {
 		buf.WriteString(`<domain:period unit="`)
-		buf.WriteString(unit)
+		xml.EscapeText(buf, []byte(unit))
 		buf.WriteString(`">`)
 		buf.WriteString(xmlInt(period))
 		buf.WriteString(`</domain:period>`)
@@ -129,11 +125,7 @@ func (c *Conn) CreateHost(host string, ips []string, v6 []string) (*HostCreateRe
 	if err != nil {
 		return nil, err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return nil, err
-	}
-	res, err := c.readResponse()
+	res, err := c.exchange(x)
 	if err != nil {
 		return nil, err
 	}
