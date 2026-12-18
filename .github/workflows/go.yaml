@@ -30,3 +30,35 @@ jobs:
 
       - name: Verify repo is unchanged
         run: git diff --exit-code HEAD
+
+  integration:
+    name: Integration (epp-test mock server)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v6
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: ^1
+
+      # riftcell/epp-mock is the mock EPP server from
+      # https://github.com/riftcell/epp-test. mock.sh starts one container per
+      # configuration and prints the addresses the tests read.
+      - name: Start EPP mock servers
+        run: integration/mock.sh up >> "$GITHUB_ENV"
+
+      - name: Vet integration tests
+        run: go vet -tags integration ./integration/
+
+      - name: Integration tests
+        run: go test -v -race -count=1 -tags integration ./integration/
+
+      - name: Mock server logs
+        if: failure()
+        run: |
+          for c in $(docker ps -a --filter name=eppclient-mock- --format '{{.Names}}'); do
+            echo "::group::$c"; docker logs "$c" 2>&1 | tail -100; echo "::endgroup::"
+          done

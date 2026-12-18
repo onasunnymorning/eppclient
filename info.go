@@ -15,11 +15,7 @@ func (c *Conn) DomainInfo(domain string, extData map[string]string) (*DomainInfo
 	if err != nil {
 		return nil, err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return nil, err
-	}
-	res, err := c.readResponse()
+	res, err := c.exchange(x)
 	if err != nil {
 		return nil, err
 	}
@@ -148,11 +144,7 @@ func (c *Conn) ContactInfo(id string, auth string, extData map[string]string) (*
 	if err != nil {
 		return nil, err
 	}
-	err = c.writeRequest(x)
-	if err != nil {
-		return nil, err
-	}
-	res, err := c.readResponse()
+	res, err := c.exchange(x)
 	if err != nil {
 		return nil, err
 	}
@@ -221,7 +213,60 @@ func init() {
 		cir.CrDate, err = time.Parse(time.RFC3339, string(c.CharData))
 		return err
 	})
-	// Add other fields as needed, keeping it minimal for now based on CLI usage
+
+	contactText := func(name string, field func(*ContactInfoResponse) *string) {
+		scanResponse.MustHandleCharData(path+">"+name, func(c *xx.Context) error {
+			*field(&c.Value.(*Response).ContactInfoResponse) = string(c.CharData)
+			return nil
+		})
+	}
+	contactText("voice", func(r *ContactInfoResponse) *string { return &r.Voice })
+	contactText("fax", func(r *ContactInfoResponse) *string { return &r.Fax })
+	contactText("clID", func(r *ContactInfoResponse) *string { return &r.ClID })
+	contactText("crID", func(r *ContactInfoResponse) *string { return &r.CrID })
+	contactText("upID", func(r *ContactInfoResponse) *string { return &r.UpID })
+
+	contactDate := func(name string, field func(*ContactInfoResponse) *time.Time) {
+		scanResponse.MustHandleCharData(path+">"+name, func(c *xx.Context) error {
+			var err error
+			*field(&c.Value.(*Response).ContactInfoResponse), err = time.Parse(time.RFC3339, string(c.CharData))
+			return err
+		})
+	}
+	contactDate("upDate", func(r *ContactInfoResponse) *time.Time { return &r.UpDate })
+	contactDate("trDate", func(r *ContactInfoResponse) *time.Time { return &r.TrDate })
+
+	// Each <contact:postalInfo> (int and/or loc) starts a new Postal entry;
+	// its child elements fill in the last one.
+	postal := path + ">postalInfo"
+	scanResponse.MustHandleStartElement(postal, func(c *xx.Context) error {
+		cir := &c.Value.(*Response).ContactInfoResponse
+		cir.Postal = append(cir.Postal, PostalInfo{})
+		return nil
+	})
+	postalText := func(name string, set func(*PostalInfo, string)) {
+		scanResponse.MustHandleCharData(postal+">"+name, func(c *xx.Context) error {
+			cir := &c.Value.(*Response).ContactInfoResponse
+			if len(cir.Postal) == 0 {
+				return nil
+			}
+			set(&cir.Postal[len(cir.Postal)-1], string(c.CharData))
+			return nil
+		})
+	}
+	postalText("name", func(p *PostalInfo, v string) { p.Name = v })
+	postalText("org", func(p *PostalInfo, v string) { p.Org = v })
+	postalText("addr>street", func(p *PostalInfo, v string) {
+		// PostalInfo holds one street string; RFC 5733 allows up to three lines.
+		if p.Street != "" {
+			p.Street += ", "
+		}
+		p.Street += v
+	})
+	postalText("addr>city", func(p *PostalInfo, v string) { p.City = v })
+	postalText("addr>sp", func(p *PostalInfo, v string) { p.SP = v })
+	postalText("addr>pc", func(p *PostalInfo, v string) { p.PC = v })
+	postalText("addr>cc", func(p *PostalInfo, v string) { p.CC = v })
 }
 
 /*

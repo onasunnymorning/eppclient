@@ -8,18 +8,18 @@ import (
 // Login initializes an authenticated EPP session.
 // https://tools.ietf.org/html/rfc5730#section-2.9.1.1
 func (c *Conn) Login(user, password, newPassword string) (Result, error) {
-	err := c.writeLogin(user, password, newPassword)
+	x, err := c.loginRequest(user, password, newPassword)
 	if err != nil {
 		return Result{}, err
 	}
-	res, err := c.readResponse()
+	res, err := c.exchange(x)
 	if err != nil {
 		return Result{}, err
 	}
 	return res.Result, nil
 }
 
-func (c *Conn) writeLogin(user, password, newPassword string) error {
+func (c *Conn) loginRequest(user, password, newPassword string) ([]byte, error) {
 	ver, lang := "1.0", "en"
 	if len(c.Greeting.Versions) > 0 {
 		ver = c.Greeting.Versions[0]
@@ -27,11 +27,7 @@ func (c *Conn) writeLogin(user, password, newPassword string) error {
 	if len(c.Greeting.Languages) > 0 {
 		lang = c.Greeting.Languages[0]
 	}
-	x, err := encodeLogin(user, password, newPassword, ver, lang, c.Greeting.Objects, c.Greeting.Extensions)
-	if err != nil {
-		return err
-	}
-	return c.writeRequest(x)
+	return encodeLogin(user, password, newPassword, ver, lang, c.Greeting.Objects, c.Greeting.Extensions)
 }
 
 func encodeLogin(user, password, newPassword, version, language string, objects, extensions []string) ([]byte, error) {
@@ -73,11 +69,7 @@ func encodeLogin(user, password, newPassword, version, language string, objects,
 // Logout sends a <logout> command to terminate an EPP session.
 // https://tools.ietf.org/html/rfc5730#section-2.9.1.2
 func (c *Conn) Logout() error {
-	err := c.writeRequest(xmlLogout)
-	if err != nil {
-		return err
-	}
-	_, err = c.readResponse()
+	_, err := c.exchange(xmlLogout)
 	return err
 }
 

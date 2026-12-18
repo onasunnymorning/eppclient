@@ -215,6 +215,33 @@ if err != nil {
 // ...
 ```
 
+## Testing
+
+```bash
+make test               # unit tests: no network, no Docker
+make test-integration   # integration tests against a real EPP server in Docker
+```
+
+The integration tests in [`integration/`](integration) run the library against
+the mock EPP server from [epp-test](https://github.com/riftcell/epp-test), using
+its `riftcell/epp-mock` Docker image. The mock keeps real registry state
+(domains, contacts, hosts, transfers, poll queue, RGP) and can inject faults
+(failed or hanging logins, disconnects, malformed frames, slow responses).
+
+They are opt-in: they build only with `-tags integration` and skip unless
+`EPP_MOCK_ADDR` is set. `make test-integration` starts the containers with
+[`integration/mock.sh`](integration/mock.sh), runs the tests and removes the
+containers. To run them yourself against mocks you keep running:
+
+```bash
+set -a; eval "$(integration/mock.sh up)"; set +a
+go test -tags integration ./integration/
+integration/mock.sh down
+```
+
+The library does not depend on epp-test; the tests only talk to the mock over
+the network. CI runs them in a separate `integration` job.
+
 ## Author
 
 © 2021-2025 nb.io LLC & onasunnymorning

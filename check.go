@@ -23,12 +23,7 @@ func (c *Conn) CheckDomainExtensions(domains []string, extData map[string]string
 		return nil, err
 	}
 
-	err = c.writeRequest(x)
-	if err != nil {
-		return nil, err
-	}
-
-	res, err := c.readResponse()
+	res, err := c.exchange(x)
 	if err != nil {
 		return nil, err
 	}
@@ -40,11 +35,7 @@ func (c *Conn) CheckDomainExtensions(domains []string, extData map[string]string
 		if err != nil {
 			return nil, err
 		}
-		err = c.writeRequest(x)
-		if err != nil {
-			return nil, err
-		}
-		res2, err := c.readResponse()
+		res2, err := c.exchange(x)
 		if err != nil {
 			return nil, err
 		}
