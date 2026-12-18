@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/xml"
+	"errors"
+	"fmt"
 	"io"
 	"net"
 	"sync"
@@ -19,6 +21,15 @@ func IgnoreEOF(err error) error {
 	return err
 }
 
+// DefaultMaxResponseSize is the largest EPP response, in bytes, that a Conn
+// accepts when its MaxResponseSize is 0.
+const DefaultMaxResponseSize = 16 << 20 // 16 MiB
+
+// ErrResponseTooLarge is returned when the server announces a response larger
+// than the connection's limit. The connection is unusable afterwards, because
+// the rest of the oversized frame is still unread.
+var ErrResponseTooLarge = errors.New("epp: response exceeds the maximum size")
+
 // Conn represents a single connection to an EPP server.
 // Each command holds the connection from sending its request until its
 // response has been read, so a Conn is safe for concurrent use: concurrent
@@ -31,6 +42,12 @@ type Conn struct {
 	// It must be set at initialization. Changing it after
 	// a connection is already opened will have no effect.
 	Timeout time.Duration
+
+	// MaxResponseSize limits the size in bytes of a single response, so that
+	// a broken or hostile server cannot make the client allocate an
+	// arbitrarily large buffer. 0 means DefaultMaxResponseSize. The greeting
+	// read by NewConn always uses DefaultMaxResponseSize.
+	MaxResponseSize int64
 
 	// m protects Greeting.
 	m sync.Mutex
@@ -152,7 +169,8 @@ func (c *Conn) ReadRaw() ([]byte, error) {
 	return c.readDataUnit()
 }
 
-// readDataUnit reads one complete EPP data unit from c, enforcing the timeout.
+// readDataUnit reads one complete EPP data unit from c, enforcing the
+// timeout and the response size limit.
 func (c *Conn) readDataUnit() ([]byte, error) {
 	c.mRead.Lock()
 	defer c.mRead.Unlock()
@@ -162,6 +180,13 @@ func (c *Conn) readDataUnit() ([]byte, error) {
 	n, err := readDataUnitHeader(c.Conn)
 	if err != nil {
 		return nil, err
+	}
+	limit := c.MaxResponseSize
+	if limit <= 0 {
+		limit = DefaultMaxResponseSize
+	}
+	if int64(n) > limit {
+		return nil, fmt.Errorf("%w: server announced %d bytes, limit is %d", ErrResponseTooLarge, n, limit)
 	}
 
 	// Read the entire body
